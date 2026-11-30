@@ -183,4 +183,34 @@ async function init() {
     await refreshBuckets();showBuckets();
   } catch(e) {notice(errMessage(e),"error");}
 }
-init();
+document
+    .getElementById("logoutBtn")
+    .addEventListener(
+        "click",
+        async () => {
+
+            try {
+
+                const response =
+                    await fetch(
+                        "/api/logout",
+                        {
+                            method: "POST",
+                            credentials: "same-origin"
+                        }
+                    );
+
+                const data =
+                    await response.json();
+
+                window.location.href =
+                    data.redirect;
+
+            } catch (err) {
+
+                alert(
+                    "Logout failed"
+                );
+            }
+        }
+    );
