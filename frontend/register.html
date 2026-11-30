@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>BucketList - Create Account</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="register.js" defer></script>
+</head>
+
+<body>
+
+    <div class="login-container">
+
+        <!-- Website branding -->
+        <div class="login-header">
+            <h1>BucketList</h1>
+            <h2>Create Account</h2>
+
+            <p>
+                Create an account to organize your
+                buckets, categories, and tasks.
+            </p>
+        </div>
+
+        <!-- Registration Form -->
+        <form id="registerForm">
+
+            <!-- Username -->
+            <label for="username">Username</label>
+
+            <input
+                type="text"
+                id="username"
+                name="username"
+                placeholder="Choose a username"
+                minlength="3"
+                maxlength="30"
+                autocomplete="username"
+                required
+            >
+
+            <!-- Password -->
+            <label for="password">Password</label>
+
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Create a password"
+                minlength="3"
+                autocomplete="new-password"
+                required
+            >
+
+            <!-- Confirm Password -->
+            <label for="confirmPassword">
+                Confirm Password
+            </label>
+
+            <input
+                type="password"
+                id="confirmPassword"
+                name="confirmPassword"
+                placeholder="Re-enter your password"
+                minlength="3"
+                autocomplete="new-password"
+                required
+            >
+
+            <!-- Submit Button -->
+            <button type="submit">
+                Create Account
+            </button>
+
+        </form>
+
+        <!-- Error Messages -->
+        <p id="errorMessage" role="alert"></p>
+
+        <!-- Login Redirect -->
+        <div class="login-footer">
+            <p>
+                Already have an account?
+                <a href="/">Log In</a>
+            </p>
+        </div>
+
+    </div>
+
+</body>
+</html>

@@ -68,6 +68,8 @@ document
                     "username"
                 ).value;
 
+            // Redirect to task dashboard
+            window.location.href = data.redirect || "/dashboard";
             const password =
                 document.getElementById(
                     "password"
