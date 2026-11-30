@@ -9,13 +9,16 @@ ERRORS WILL BE MADE VIA JSON
 '''
 
 import sqlite3
+import secrets
+from hmac import compare_digest
 
 from Bucket import Bucket
 from Category import Category
 from Db import Db
 from Task import Task
-from flask import Flask, jsonify, request, session, redirect
+from flask import Flask, app, jsonify, request, session, redirect
 from werkzeug.security import check_password_hash
+from werkzeug.security import generate_password_hash
 import os
 
 
@@ -58,7 +61,11 @@ def create_app(db=None):
             return redirect("/dashboard")
 
        return app.send_static_file("login.html")
-    
+
+    @app.get("/register")
+    def register_page():
+            return app.send_static_file("register.html")
+
     @app.get("/dashboard")
     def dashboard():
         if "user_id" not in session:
@@ -105,6 +112,59 @@ def create_app(db=None):
             "redirect": "/dashboard"
         })
         
+    @app.post("/api/register")
+    def register():
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid request"}), 400
+
+        username = data.get("username")
+        password = data.get("password")
+
+        if not isinstance(username, str):
+            return jsonify({"error": "Invalid username"}), 400
+
+        username = username.strip()
+
+        if len(username) < 3 or len(username) > 30:
+            return jsonify({
+                "error": "Username must be 3-30 characters"
+            }), 400
+
+        if not isinstance(password, str) or len(password) < 3:
+            return jsonify({
+                "error": "Password must contain at least 3 characters"
+            }), 400
+
+        existing = db.execute(
+            "SELECT user_id FROM users WHERE username = ?",
+            (username,)
+        )
+
+        if existing:
+            return jsonify({
+                "error": "Username already exists"
+            }), 409
+
+        password_hash = generate_password_hash(password)
+
+        db.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (username, password_hash)
+        )
+
+        user_id = db.last_row_id
+
+        session.clear()
+        session["user_id"] = user_id
+
+        return jsonify({
+            "message": "Account created successfully",
+            "user_id": user_id,
+            "redirect": "/dashboard"
+        }), 201
+
 
     @app.post("/api/logout")
     def logout():

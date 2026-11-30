@@ -89,3 +89,13 @@ class Bucket(AbstractManager):
             (bucket_id, user_id, role))
         # Report success.
         return True
+
+    def list_for_user(self, actor_id: int) -> list[dict]:
+            """Only return buckets the authenticated user belongs to."""
+            return self.db.execute(
+                "SELECT b.bucket_id, b.bucket_name, b.progress_summary, "
+                "bm.role FROM buckets b "
+                "JOIN bucket_members bm ON bm.bucket_id = b.bucket_id "
+                "WHERE bm.user_id = ? ORDER BY b.bucket_id DESC",
+                (actor_id,),
+            )

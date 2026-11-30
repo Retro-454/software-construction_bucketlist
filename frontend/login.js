@@ -34,7 +34,7 @@ document.getElementById("loginForm")
             }
 
             // Redirect to task dashboard
-            window.location.href = data.redirect;
+            window.location.href = data.redirect || "/dashboard";
 
         } catch (error) {
             errorMessage.textContent = error.message;

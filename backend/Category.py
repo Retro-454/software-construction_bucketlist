@@ -82,3 +82,15 @@ class Category(AbstractManager):
             "FROM tasks WHERE category_id = ? AND parent_task_id IS NULL",
             (category_id,))[0]
         return {"total": row["total"], "completed": row["completed"]}
+    
+    def list_for_bucket(self, bucket_id: int, actor_id: int) -> list[dict]:
+            """List categories only after checking bucket view permission."""
+            if self.buckets._fetch(bucket_id) is None:
+                raise LookupError(f"buckets {bucket_id} not found")
+            if not self.buckets.has_permission(bucket_id, actor_id, "view"):
+                raise PermissionError("You cannot view this bucket")
+            return self.db.execute(
+                "SELECT category_id, bucket_id, category_name FROM categories "
+                "WHERE bucket_id = ? ORDER BY category_id",
+                (bucket_id,),
+            )

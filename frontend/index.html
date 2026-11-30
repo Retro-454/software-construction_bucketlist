@@ -1,290 +1,46 @@
 <!doctype html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <title>BucketList · Task Dashboard</title>
-
-  <link rel="stylesheet" href="style.css" />
-  <script src="script.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BucketList | Workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/script.js" defer></script>
 </head>
-
-<body>
-
-  <div class="layout">
-
-    <!-- SIDEBAR -->
-    <aside class="sidebar">
-
-      <div class="brand">
-        <span class="brand-icon">✓</span>
-        <span>BucketList</span>
-      </div>
-
-      <p class="muted small">Local development dashboard</p>
-
-      <label for="actorId">
-        Demo actor (existing user ID)
-      </label>
-
-      <input
-        type="number"
-        min="1"
-        id="actorId"
-        placeholder="e.g. 1"
-      />
-
-      <p class="hint">
-        Development only: your API trusts the X-Actor-Id header.
-        Replace this with login/session authentication before deployment.
-      </p>
-
-      <div class="divider"></div>
-
-      <!-- CREATE BUCKET -->
-      <form id="bucketForm">
-
-        <h3>Create bucket</h3>
-
-        <label for="bucketName">Bucket name</label>
-
-        <input
-          id="bucketName"
-          type="text"
-          required
-          placeholder="Software project"
-        />
-
-        <button type="submit">
-          Create bucket
-        </button>
-
-      </form>
-
-      <!-- CREATE CATEGORY -->
-      <form id="categoryForm">
-
-        <h3>Create category</h3>
-
-        <label for="bucketId">Bucket ID</label>
-
-        <input
-          id="bucketId"
-          type="number"
-          min="1"
-          required
-          placeholder="e.g. 1"
-        />
-
-        <label for="categoryName">Category name</label>
-
-        <input
-          id="categoryName"
-          type="text"
-          required
-          placeholder="Backend development"
-        />
-
-        <button type="submit" class="secondary">
-          Create category
-        </button>
-
-      </form>
-
+<body class="dashboard-page">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a href="/dashboard" class="logo"><span class="logo-symbol">✓</span> BucketList</a>
+      <div class="sidebar-title">WORKSPACE</div>
+      <button id="allBuckets" class="side-link active" type="button">▦ &nbsp; My buckets</button>
+      <div class="side-section"><span>YOUR BUCKETS</span><button id="sidebarCreate" class="icon-button" type="button" aria-label="Create bucket">+</button></div>
+      <nav id="bucketNav" class="bucket-nav" aria-label="Buckets"><p class="nav-placeholder">Loading...</p></nav>
+      <div class="sidebar-footer"><div class="avatar" id="avatar">?</div><div><strong id="sidebarUsername">Loading...</strong><small>Signed in</small></div><button id="logout" class="logout" type="button">Log out</button></div>
     </aside>
-
-    <!-- MAIN DASHBOARD -->
-    <main>
-
-      <header class="page-header">
-
-        <div>
-          <div class="eyebrow">WORKSPACE / TASKS</div>
-
-          <h1>Task dashboard</h1>
-
-          <p class="muted">
-            Organize your tasks and keep projects moving.
-          </p>
-        </div>
-
-      </header>
-
-      <!-- STATUS MESSAGE -->
-      <div
-        id="status"
-        class="status"
-        role="status"
-        aria-live="polite"
-      >
-        Enter an existing user ID to get started.
+    <main class="main-content">
+      <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span class="slash">/</span><strong id="crumb">My Buckets</strong></div><span class="topbar-user" id="topUsername"></span></header>
+      <div class="page-content">
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <section id="bucketScreen">
+          <div class="heading-row"><div><p class="eyebrow">YOUR WORKSPACE</p><h1>My Buckets</h1><p class="subtitle">Organize your projects in one place. Start with a bucket, then add categories and tasks.</p></div><button id="createBucket" class="btn primary" type="button">+ New bucket</button></div>
+          <div class="summary-grid"><div class="summary"><span>My buckets</span><strong id="bucketCount">—</strong><small>Projects you can access</small></div><div class="summary"><span>Leading</span><strong id="leaderCount">—</strong><small>Buckets you manage</small></div></div>
+          <div id="bucketGrid" class="bucket-grid"></div>
+          <div id="emptyBuckets" class="empty-state" hidden><span class="empty-icon">▦</span><h2>Your workspace starts here</h2><p>Create a bucket for a class project, team, or personal goal.</p><button id="emptyCreate" class="btn primary" type="button">+ Create your first bucket</button></div>
+        </section>
+        <section id="detailScreen" hidden>
+          <button id="backToBuckets" class="text-button" type="button">← All buckets</button>
+          <div class="heading-row"><div><p class="eyebrow">BUCKET DETAILS</p><h1 id="bucketHeading"></h1><p class="subtitle" id="bucketSummary"></p></div><span id="rolePill" class="role-pill"></span></div>
+          <div class="section-heading"><div><h2>Categories</h2><p>Choose a category to see its tasks.</p></div><button id="createCategory" class="btn primary" type="button">+ New category</button></div>
+          <div id="categoryGrid" class="category-grid"></div><div id="emptyCategories" class="empty-state" hidden><span class="empty-icon">▤</span><h2>No categories yet</h2><p>Add a category to organize the work in this bucket.</p><button id="emptyCategoryCreate" class="btn primary" type="button">+ Add category</button></div>
+          <section id="taskSection" class="task-section" hidden>
+            <div class="section-heading"><div><button id="backToCategories" class="text-button" type="button">← Categories</button><h2 id="categoryHeading"></h2><p id="categoryProgress" class="progress-caption"></p></div><div class="task-toolbar"><select id="sortTasks" aria-label="Sort tasks"><option value="PRIORITY">Priority</option><option value="DUEDATE">Due date</option><option value="COMPLETION_STATUS">Completion</option></select><button id="createTask" class="btn primary" type="button">+ New task</button></div></div>
+            <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+            <div id="taskList" class="task-list"></div><div id="emptyTasks" class="empty-state small-empty" hidden><h3>No tasks yet</h3><p>Make your first task to start tracking progress.</p></div>
+          </section>
+        </section>
       </div>
-
-      <!-- DISPLAY CATEGORY TASKS -->
-      <section class="panel">
-
-        <div class="row between wrap">
-
-          <div>
-            <h2>Category tasks</h2>
-
-            <p class="muted">
-              Load tasks by category ID.
-            </p>
-          </div>
-
-          <div class="row wrap">
-
-            <label class="compact" for="categoryId">
-              Category ID
-            </label>
-
-            <input
-              type="number"
-              min="1"
-              id="categoryId"
-              placeholder="e.g. 1"
-            />
-
-            <!-- SORT TASKS -->
-            <select id="sortBy" aria-label="Sort tasks">
-
-              <option value="PRIORITY">
-                Priority
-              </option>
-
-              <option value="DUEDATE">
-                Due date
-              </option>
-
-              <option value="COMPLETION_STATUS">
-                Completion
-              </option>
-
-            </select>
-
-            <button id="loadTasks" type="button">
-              Load tasks
-            </button>
-
-          </div>
-
-        </div>
-
-        <!-- CATEGORY PROGRESS -->
-        <div id="progress" class="progress-line"></div>
-
-        <!-- TASK LIST -->
-        <div id="tasks" class="task-list">
-
-          <p class="muted">
-            No category loaded yet.
-          </p>
-
-        </div>
-
-      </section>
-
-      <!-- CREATE TASK -->
-      <section class="panel">
-
-        <h2>Create task</h2>
-
-        <form id="taskForm" class="form-grid">
-
-          <!-- CATEGORY -->
-          <div>
-
-            <label for="taskCategory">
-              Category ID
-            </label>
-
-            <input
-              id="taskCategory"
-              type="number"
-              min="1"
-              required
-            />
-
-          </div>
-
-          <!-- TASK NAME -->
-          <div>
-
-            <label for="taskName">
-              Task name
-            </label>
-
-            <input
-              id="taskName"
-              type="text"
-              required
-              placeholder="Build user interface"
-            />
-
-          </div>
-
-          <!-- DESCRIPTION -->
-          <div class="full">
-
-            <label for="taskDescription">
-              Description
-            </label>
-
-            <textarea
-              id="taskDescription"
-              placeholder="Optional details"
-            ></textarea>
-
-          </div>
-
-          <!-- DUE DATE -->
-          <div>
-
-            <label for="taskDueDate">
-              Due date
-            </label>
-
-            <input
-              id="taskDueDate"
-              type="date"
-            />
-
-          </div>
-
-          <!-- URGENCY -->
-          <div>
-
-            <label for="taskUrgency">
-              Urgency
-            </label>
-
-            <input
-              id="taskUrgency"
-              type="number"
-              placeholder="Optional"
-            />
-
-          </div>
-
-          <!-- SUBMIT -->
-          <div class="full">
-
-            <button type="submit">
-              Create task
-            </button>
-
-          </div>
-
-        </form>
-
-      </section>
-
     </main>
-
   </div>
-
+  <dialog id="editorDialog" class="editor-dialog" aria-labelledby="dialogTitle"><form id="editorForm"><div class="dialog-head"><h2 id="dialogTitle">New bucket</h2><button type="button" id="closeDialog" class="icon-button" aria-label="Close">✕</button></div><p id="dialogDescription" class="dialog-description"></p><div id="dialogFields"></div><p id="dialogError" class="dialog-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" id="cancelDialog" class="btn subtle">Cancel</button><button type="submit" id="submitDialog" class="btn primary">Create</button></div></form></dialog>
 </body>
 </html>
