@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const state = {user:null, csrf:null, buckets:[], bucket:null, categories:[], category:null, tasks:[], dialog:null};
+const state = {user:null, buckets:[], bucket:null, categories:[], category:null, tasks:[], dialog:null};
 
 function notice(message, type="success") {
   const el = $("notice"); el.textContent = message; el.className = `notice ${type}`; el.hidden = false;
@@ -11,7 +11,6 @@ async function api(path, method="GET", payload) {
   // Actor ID is never sent from the browser; Flask reads its signed login session.
   const headers = {Accept:"application/json"};
   if (payload !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET") headers["X-CSRF-Token"] = state.csrf || "";
   const response = await fetch(path, {
     method, headers, credentials:"same-origin",
     ...(payload !== undefined ? {body:JSON.stringify(payload)} : {})
@@ -177,40 +176,11 @@ function bind() {
 async function init() {
   bind();
   try {
-    state.user=await api("/api/users/me");state.csrf=state.user.csrf_token;
+    state.user=await api("/api/users/me");
     $("sidebarUsername").textContent=state.user.username;$("topUsername").textContent=state.user.username;
     $("avatar").textContent=state.user.username.slice(0,1).toUpperCase();
     await refreshBuckets();showBuckets();
   } catch(e) {notice(errMessage(e),"error");}
 }
-document
-    .getElementById("logoutBtn")
-    .addEventListener(
-        "click",
-        async () => {
 
-            try {
-
-                const response =
-                    await fetch(
-                        "/api/logout",
-                        {
-                            method: "POST",
-                            credentials: "same-origin"
-                        }
-                    );
-
-                const data =
-                    await response.json();
-
-                window.location.href =
-                    data.redirect;
-
-            } catch (err) {
-
-                alert(
-                    "Logout failed"
-                );
-            }
-        }
-    );
+init();

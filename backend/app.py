@@ -149,7 +149,9 @@ def create_app(db=None):
                 "error": "Username already exists"
             }), 409
 
-        password_hash = generate_password_hash(password)
+        # scrypt can fail on some Python/OpenSSL builds due to its memory
+        # requirements. PBKDF2 hashes remain supported by check_password_hash.
+        password_hash = generate_password_hash(password, method="pbkdf2:sha256")
 
         db.execute(
             "INSERT INTO users (username, password_hash) VALUES (?, ?)",
@@ -166,52 +168,6 @@ def create_app(db=None):
             "user_id": user_id,
             "redirect": "/dashboard"
         }), 201
-
-
-    @app.post("/api/register")
-    def register():
-
-        data = body()
-
-        username = data.get("username", "").strip()
-        password = data.get("password", "")
-
-        if not username:
-            raise ValueError("Username is required")
-
-        if not password:
-            raise ValueError("Password is required")
-
-        existing = db.execute(
-            "SELECT user_id FROM users WHERE username = ?",
-            (username,)
-        )
-
-        if existing:
-            raise ValueError("Username already exists")
-
-        db.execute(
-            """
-            INSERT INTO users(username, password_hash)
-            VALUES (?, ?)
-            """,
-            (
-                username,
-                generate_password_hash(
-                    password,
-                    method="pbkdf2:sha256"
-                )
-            )
-        )
-        new_user = db.execute(
-            "SELECT user_id FROM users WHERE username = ?",
-            (username,)
-        )
-        return jsonify({
-            "message": "Account created",
-            "user_id": new_user[0]["user_id"]
-        }), 201
-
     @app.post("/api/logout")
     def logout():
         session.clear()
