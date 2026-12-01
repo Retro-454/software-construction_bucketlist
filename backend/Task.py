@@ -27,6 +27,19 @@ class Task(AbstractManager):
             (task_id,))
         return rows[0]["bucket_id"] if rows else None
 
+    def _validate_assignee(self, bucket_id: int, user_id) -> None:
+        if user_id in (None, ""):
+            return
+        try:
+            user_id = int(user_id)
+        except (TypeError, ValueError):
+            raise ValueError("Assignee must be a bucket member")
+        member = self.db.execute(
+            "SELECT 1 FROM bucket_members WHERE bucket_id = ? AND user_id = ?",
+            (bucket_id, user_id))
+        if not member:
+            raise ValueError("Assignee must be a member of this bucket")
+
     def can_perform(self, action, actor_id, record_id=None, data=None):
         if action == "create":
             rows = self.db.execute(
@@ -39,6 +52,8 @@ class Task(AbstractManager):
             needed = {"read": "view", "update": "edit_content", "delete": "delete_content"}[action]
         if bucket_id is None:
             return False
+        if action == "create" or (action == "update" and "user_id" in (data or {})):
+            self._validate_assignee(bucket_id, (data or {}).get("user_id"))
         return self.buckets.has_permission(bucket_id, actor_id, needed)
 
     def _existing(self, task_id: int) -> dict:

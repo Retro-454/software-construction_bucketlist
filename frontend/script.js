@@ -136,7 +136,7 @@ function openEditor(kind, task=null) {
   const options={
     bucket:{title:"Create a bucket",description:"A bucket is a project. Add categories and tasks whenever you're ready.",fields:[{name:"bucket_name",label:"Bucket name",required:true,placeholder:"Software engineering project"},{name:"progress_summary",label:"Description (optional)",type:"textarea",placeholder:"What is this project about?"}]},
     category:{title:"New category",description:`Inside ${state.bucket?.bucket_name||"your bucket"}`,fields:[{name:"category_name",label:"Category name",required:true,placeholder:"Frontend development"}]},
-    task:{title:"New task",description:`Inside ${state.category?.category_name||"your category"}`,fields:[{name:"task_name",label:"Task name",required:true,placeholder:"Build login page"},{name:"task_description",label:"Description (optional)",type:"textarea"},{name:"due_date",label:"Due date (optional)",type:"date"},{name:"urgency",label:"Urgency (optional)",type:"number",placeholder:"1–5"}]},
+    task:{title:"New task",description:`Inside ${state.category?.category_name||"your category"}`,fields:[{name:"task_name",label:"Task name",required:true,placeholder:"Build login page"},{name:"task_description",label:"Description (optional)",type:"textarea"},{name:"due_date",label:"Due date (optional)",type:"date"},{name:"urgency",label:"Urgency (optional)",type:"number",placeholder:"1–5"},{name:"user_id",label:"Assignee (optional)",type:"select",options:[{value:"",label:"Unassigned"},...state.members.map(member=>({value:String(member.user_id),label:member.username}))]}]},
     note:{title:"Add a note",description:`${task?.task_name||"Task"}`,fields:[{name:"text",label:"Note",type:"textarea",required:true}]},
     subtask:{title:"Add a subtask",description:`${task?.task_name||"Task"}`,fields:[{name:"title",label:"Subtask title",required:true,placeholder:"Write unit tests"}]}
   };
@@ -145,19 +145,21 @@ function openEditor(kind, task=null) {
   for(const f of config.fields) {
     const wrapper=document.createElement("div");wrapper.className="field";const id=`field_${f.name}`;
     const label=text("label",f.label);label.htmlFor=id;
-    const input=document.createElement(f.type==="textarea"?"textarea":"input");input.id=id;input.name=f.name;
-    if(f.type!=="textarea")input.type=f.type||"text";
+    const input=document.createElement(f.type==="textarea"?"textarea":f.type==="select"?"select":"input");input.id=id;input.name=f.name;
+    if(f.type==="select") for(const option of f.options||[]) {const item=document.createElement("option");item.value=option.value;item.textContent=option.label;input.append(item);}
+    else if(f.type!=="textarea")input.type=f.type||"text";
     if(f.placeholder)input.placeholder=f.placeholder;if(f.required)input.required=true;
     wrapper.append(label,input);fields.append(wrapper);
   }
   $("submitDialog").textContent="Create";$("editorDialog").showModal();
-  const first=fields.querySelector("input, textarea");if(first)first.focus();
+  const first=fields.querySelector("input, textarea, select");if(first)first.focus();
 }
 async function submitEditor(event) {
   event.preventDefault();if(!state.dialog)return;
   const {kind,task}=state.dialog;const data={};
   for(const [key,value] of new FormData($("editorForm"))) if(String(value).trim()!=="")data[key]=String(value).trim();
   if(kind==="task" && data.urgency!==undefined)data.urgency=Number(data.urgency);
+  if(kind==="task" && data.user_id!==undefined)data.user_id=Number(data.user_id);
   let endpoint, payload=data;
   if(kind==="bucket")endpoint="/api/buckets";
   if(kind==="category"){endpoint="/api/categories";payload={...data,bucket_id:state.bucket.bucket_id};}
