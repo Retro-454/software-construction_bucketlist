@@ -32,7 +32,7 @@ class Category(AbstractManager):
             needed = "create_category"
         else:
             bucket_id = self.bucket_of(record_id)
-            needed = {"read": "view", "update": "edit", "delete": "delete"}[action]
+            needed = {"read": "view", "update": "edit_content", "delete": "delete_content"}[action]
         if bucket_id is None:
             return False
         return self.buckets.has_permission(bucket_id, actor_id, needed)

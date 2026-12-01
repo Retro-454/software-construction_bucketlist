@@ -1,7 +1,19 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const state = {user:null, buckets:[], bucket:null, categories:[], category:null, tasks:[], dialog:null};
+const state = {user:null, buckets:[], bucket:null, categories:[], category:null, tasks:[], members:[], dialog:null};
+const ROLE_INFO = {
+  admin:{label:"Admin", icon:"★", desc:"Full control of this bucket, including its members and roles."},
+  editor:{label:"Editor", icon:"✎", desc:"Can create, edit and complete categories and tasks."},
+  viewer:{label:"Viewer", icon:"◉", desc:"Read-only access. You can look around but not change anything."}
+};
+const roleOf = b => String(b?.role||"").toLowerCase();
+const isAdmin = b => roleOf(b)==="admin";
+const canEdit = b => roleOf(b)==="admin" || roleOf(b)==="editor";
+function rolePill(role) {
+  const info=ROLE_INFO[role]||{label:role||"None",icon:"•"};
+  return text("span",`${info.icon} ${info.label}`,`role-pill role-${role}`);
+}
 
 function notice(message, type="success") {
   const el = $("notice"); el.textContent = message; el.className = `notice ${type}`; el.hidden = false;
@@ -38,13 +50,13 @@ function renderNav() {
 }
 function renderBuckets() {
   $("bucketCount").textContent=state.buckets.length;
-  $("leaderCount").textContent=state.buckets.filter(b=>b.role?.toUpperCase()==="LEADER").length;
+  $("leaderCount").textContent=state.buckets.filter(isAdmin).length;
   const grid=$("bucketGrid");grid.replaceChildren();
   $("emptyBuckets").hidden=state.buckets.length!==0;
   for (const b of state.buckets) {
     const card=document.createElement("article");card.className="bucket-card";
     const icon=text("span","▤","bucket-icon");card.append(icon);
-    const label=text("span",b.role?.toUpperCase()==="LEADER"?"Leader":"Member","role-pill");card.append(label);
+    card.append(rolePill(roleOf(b)));
     card.append(text("h3",b.bucket_name));
     card.append(text("p",b.progress_summary || "Organize categories and tasks inside this bucket.","bucket-description"));
     card.append(button("Open bucket  →",()=>safe(()=>openBucket(b.bucket_id)),"open-bucket"));
@@ -64,10 +76,10 @@ async function openBucket(id) {
   $("bucketScreen").hidden=true;$("detailScreen").hidden=false;$("taskSection").hidden=true;
   $("crumb").textContent=b.bucket_name;$("bucketHeading").textContent=b.bucket_name;
   $("bucketSummary").textContent=b.progress_summary || "Your project workspace";
-  $("rolePill").textContent=b.role?.toUpperCase()==="LEADER"?"Leader":"Member";
-  const isLeader=b.role?.toUpperCase()==="LEADER";
-  $("createCategory").hidden=!isLeader;$("emptyCategoryCreate").hidden=!isLeader;
-  renderCategories();renderNav();
+  {const pill=rolePill(roleOf(b));$("rolePill").className=pill.className;$("rolePill").textContent=pill.textContent;}
+  const canCreate=canEdit(b);
+  $("createCategory").hidden=!canCreate;$("emptyCategoryCreate").hidden=!canCreate;
+  renderCategories();renderNav();renderAccess();memberMessage("");await loadMembers();
 }
 function renderCategories() {
   const grid=$("categoryGrid");grid.replaceChildren();
@@ -82,7 +94,7 @@ async function openCategory(id) {
   const category=state.categories.find(c=>c.category_id===id);
   if(!category) throw Error("Category not found");
   state.category=category;$("taskSection").hidden=false;$("categoryHeading").textContent=category.category_name;
-  $("createTask").hidden=state.bucket.role?.toUpperCase()!=="LEADER";
+  $("createTask").hidden=!canEdit(state.bucket);
   await loadTasks();$("taskSection").scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function loadTasks() {
@@ -106,16 +118,18 @@ function renderTask(task) {
   if(task.notes) {const notes=text("div",task.notes,"task-notes");card.append(notes);}
   if(task.subtasks?.length) {const section=document.createElement("ul");section.className="subtasks";for(const sub of task.subtasks)section.append(text("li",`${sub.is_complete?"✓":"○"} ${sub.task_name}`));card.append(section);}
   const actions=document.createElement("div");actions.className="task-actions";
-  actions.append(button("+ Note",()=>openEditor("note",task),"btn subtle small"));
-  actions.append(button("+ Subtask",()=>openEditor("subtask",task),"btn subtle small"));
-  if(!task.is_complete && (state.bucket?.role?.toUpperCase()==="LEADER" || task.user_id===state.user?.user_id)) {
+  if(canEdit(state.bucket)) {
+    actions.append(button("+ Note",()=>openEditor("note",task),"btn subtle small"));
+    actions.append(button("+ Subtask",()=>openEditor("subtask",task),"btn subtle small"));
+  }
+  if(!task.is_complete && canEdit(state.bucket)) {
     actions.append(button("✓ Complete",()=>safe(async()=>{await api(`/api/tasks/${task.task_id}/complete`,"POST");await loadTasks();notice("Task marked complete.");}),"btn finish small"));
   }
   card.append(actions);return card;
 }
 function openEditor(kind, task=null) {
-  if ((kind==="category" || kind==="task") && state.bucket?.role?.toUpperCase()!=="LEADER") {
-    notice("Only bucket leaders can create categories and tasks.","error");return;
+  if ((kind==="category" || kind==="task") && !canEdit(state.bucket)) {
+    notice("Only editors and admins can create categories and tasks.","error");return;
   }
   if(kind==="category" && !state.bucket) return;
   if(kind==="task" && !state.category) return;
@@ -160,6 +174,84 @@ async function submitEditor(event) {
     notice(`${({bucket:"Bucket",category:"Category",task:"Task",note:"Note",subtask:"Subtask"})[kind]} created successfully.`);
   } catch(e) {$("dialogError").textContent=errMessage(e);$("dialogError").hidden=false;} finally {submit.disabled=false;}
 }
+// ---- roles and members ----------------------------------------------
+async function loadMembers() {
+  if(!state.bucket) return;
+  state.members=await api(`/api/buckets/${state.bucket.bucket_id}/members`);
+  renderMembers();
+}
+function memberMessage(msg, isError=false) {
+  const el=$("memberMessage");el.textContent=msg;el.className=`member-message ${isError?"error":"ok"}`;el.hidden=!msg;
+}
+function renderAccess() {
+  const panel=$("accessPanel");panel.replaceChildren();
+  const role=roleOf(state.bucket),info=ROLE_INFO[role];if(!info)return;
+  panel.className=`access-panel panel-${role}`;
+  const summary=document.createElement("div");summary.className="access-summary";
+  summary.append(text("span","Your access","access-label"),rolePill(role),text("p",info.desc,"access-desc"));
+  const perms=[
+    ["View categories and tasks",true],
+    ["Add notes and subtasks",canEdit(state.bucket)],
+    ["Create, edit and complete tasks",canEdit(state.bucket)],
+    ["Manage members and roles",isAdmin(state.bucket)],
+    ["Rename or delete this bucket",isAdmin(state.bucket)]
+  ];
+  const list=document.createElement("ul");list.className="access-perms";
+  for(const [label,ok] of perms) list.append(text("li",`${ok?"✓":"✕"}  ${label}`,ok?"perm-yes":"perm-no"));
+  panel.append(summary,list);
+}
+function renderMembers() {
+  const admin=isAdmin(state.bucket),list=$("memberList");
+  list.replaceChildren();$("memberCount").textContent=state.members.length;$("addMemberForm").hidden=!admin;
+  for(const m of state.members) {
+    const you=m.user_id===state.user?.user_id;
+    const row=document.createElement("div");row.className="member-row";
+    row.append(text("div",m.username.slice(0,1).toUpperCase(),"avatar"));
+    const name=document.createElement("div");name.className="member-name";
+    name.append(text("strong",m.username));if(you)name.append(text("small","You"));
+    row.append(name);
+    const actions=document.createElement("div");actions.className="member-actions";
+    if(admin) {
+      const select=document.createElement("select");select.className="role-select";select.setAttribute("aria-label",`Role for ${m.username}`);
+      for(const r of Object.keys(ROLE_INFO)){const o=document.createElement("option");o.value=r;o.textContent=ROLE_INFO[r].label;select.append(o);}
+      select.value=m.role;
+      select.addEventListener("change",()=>changeRole(m,select.value));
+      actions.append(select,button(you?"Leave":"Remove",()=>removeMember(m),"btn subtle small"));
+    } else {
+      actions.append(rolePill(m.role));
+      if(you) actions.append(button("Leave",()=>removeMember(m),"btn subtle small"));
+    }
+    row.append(actions);list.append(row);
+  }
+}
+async function addMember(event) {
+  event.preventDefault();
+  const input=$("memberUsername"),username=input.value.trim(),role=$("memberRole").value;
+  if(!username||!state.bucket) return;
+  const submit=$("addMemberBtn");submit.disabled=true;
+  try {
+    await api(`/api/buckets/${state.bucket.bucket_id}/members`,"POST",{username,role});
+    input.value="";await loadMembers();
+    memberMessage(`${username} was added as ${ROLE_INFO[role].label}.`);
+  } catch(e) {memberMessage(errMessage(e),true);} finally {submit.disabled=false;}
+}
+async function changeRole(member, role) {
+  const id=state.bucket.bucket_id,self=member.user_id===state.user.user_id;
+  try {
+    await api(`/api/buckets/${id}/members/${member.user_id}`,"PATCH",{role});
+    if(self) await refreshBuckets(id); else await loadMembers();
+    memberMessage(`${member.username}'s role is now ${ROLE_INFO[role].label}.`);
+  } catch(e) {await loadMembers();memberMessage(errMessage(e),true);}
+}
+async function removeMember(member) {
+  const self=member.user_id===state.user.user_id,id=state.bucket.bucket_id,name=state.bucket.bucket_name;
+  if(!confirm(self?`Leave "${name}"?`:`Remove ${member.username} from this bucket?`)) return;
+  try {
+    await api(`/api/buckets/${id}/members/${member.user_id}`,"DELETE");
+    if(self){await refreshBuckets();showBuckets();notice(`You left ${name}.`);}
+    else {await loadMembers();memberMessage(`${member.username} was removed.`);}
+  } catch(e) {memberMessage(errMessage(e),true);}
+}
 async function logout(){await api("/api/logout","POST");window.location.assign("/");}
 function bind() {
   for(const id of ["createBucket","emptyCreate","sidebarCreate"]) $(id).addEventListener("click",()=>openEditor("bucket"));
@@ -170,6 +262,7 @@ function bind() {
   $("sortTasks").addEventListener("change",()=>safe(loadTasks));
   $("logout").addEventListener("click",()=>safe(logout));
   $("editorForm").addEventListener("submit",submitEditor);
+  $("addMemberForm").addEventListener("submit",addMember);
   $("closeDialog").addEventListener("click",()=>$("editorDialog").close());
   $("cancelDialog").addEventListener("click",()=>$("editorDialog").close());
 }

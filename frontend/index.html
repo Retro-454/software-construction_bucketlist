@@ -37,7 +37,7 @@
           </div>
           <div class="summary-grid">
             <div class="summary"><span>Total buckets</span><strong id="bucketCount">0</strong><small>Projects in your workspace</small></div>
-            <div class="summary"><span>Leader roles</span><strong id="leaderCount">0</strong><small>Buckets you can manage</small></div>
+            <div class="summary"><span>Admin roles</span><strong id="leaderCount">0</strong><small>Buckets you manage</small></div>
           </div>
           <div id="bucketGrid" class="bucket-grid"></div>
           <div id="emptyBuckets" class="empty-state" hidden>
@@ -52,6 +52,7 @@
             <div><p class="eyebrow">BUCKET</p><h1 id="bucketHeading"></h1><p id="bucketSummary" class="subtitle"></p></div>
             <span id="rolePill" class="role-pill"></span>
           </div>
+          <section id="accessPanel" class="access-panel" aria-label="Your access in this bucket"></section>
           <div class="section-heading"><div><h2>Categories</h2><p>Break this project into manageable areas.</p></div><button id="createCategory" class="btn primary" type="button">+ New category</button></div>
           <div id="categoryGrid" class="category-grid"></div>
           <div id="emptyCategories" class="empty-state" hidden><div class="empty-icon">▤</div><h2>No categories yet</h2><p>Add a category to organize tasks in this bucket.</p><button id="emptyCategoryCreate" class="btn primary" type="button">Create category</button></div>
@@ -61,6 +62,17 @@
             <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
             <div id="taskList" class="task-list"></div>
             <div id="emptyTasks" class="empty-state" hidden><h2>No tasks yet</h2><p>Create a task to get started.</p></div>
+          </section>
+
+          <section id="membersSection" class="members-section">
+            <div class="section-heading"><div><h2>Members <span id="memberCount" class="count-badge">0</span></h2><p>People with access to this bucket. Admins can add people by username and set their role.</p></div></div>
+            <form id="addMemberForm" class="member-form" hidden>
+              <input id="memberUsername" type="text" placeholder="Username" autocomplete="off" aria-label="Username to add" required>
+              <select id="memberRole" aria-label="Role for new member"><option value="viewer">Viewer</option><option value="editor" selected>Editor</option><option value="admin">Admin</option></select>
+              <button id="addMemberBtn" type="submit" class="btn primary">+ Add member</button>
+            </form>
+            <p id="memberMessage" class="member-message" role="status" hidden></p>
+            <div id="memberList" class="member-list"></div>
           </section>
         </section>
       </main>

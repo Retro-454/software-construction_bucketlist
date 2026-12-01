@@ -258,9 +258,21 @@ def create_app(db=None):
 
     # --buckets--
 
+    @app.get("/api/buckets/<int:bucket_id>/members")
+    def list_members(bucket_id):
+        return jsonify(buckets.list_members(bucket_id, actor()))
+
     @app.post("/api/buckets/<int:bucket_id>/members")
     def add_member(bucket_id):
+        # body: {"username": "...", "role": "admin|editor|viewer"}
+        # (a numeric "user_id" is still accepted instead of a username)
         data = body()
+
+        if data.get("username") is not None:
+            member = buckets.add_member_by_username(
+                bucket_id, data.get("username"), data.get("role"), actor()
+            )
+            return jsonify({"added": True, "member": member}), 201
 
         ok = buckets.add_member(
             bucket_id,
@@ -270,6 +282,19 @@ def create_app(db=None):
         )
 
         return jsonify({"added": ok}), 201
+
+    @app.patch("/api/buckets/<int:bucket_id>/members/<int:user_id>")
+    def change_member_role(bucket_id, user_id):
+        ok = buckets.set_member_role(
+            bucket_id, user_id, body().get("role"), actor()
+        )
+        return jsonify({"updated": ok})
+
+    @app.delete("/api/buckets/<int:bucket_id>/members/<int:user_id>")
+    def remove_member(bucket_id, user_id):
+        return jsonify(
+            {"removed": buckets.remove_member(bucket_id, user_id, actor())}
+        )
 
     @app.get("/api/buckets/<int:bucket_id>/role/<int:user_id>")
     def get_member_role(bucket_id, user_id):
