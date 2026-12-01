@@ -23,6 +23,36 @@ def get_connection():
     return connection
 
 
+def _migrate_roles(connection):
+    """Older databases only allow the roles leader/member. Rebuild bucket_members
+    so it allows admin/editor/viewer, converting leader -> admin and member -> editor."""
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bucket_members'"
+    ).fetchone()
+    if row is None or "'viewer'" in row[0]:
+        return  # fresh database, or already migrated
+    connection.executescript("""
+        PRAGMA foreign_keys = OFF;
+        BEGIN;
+        CREATE TABLE bucket_members_new (
+            bucket_id  INTEGER NOT NULL REFERENCES buckets(bucket_id) ON DELETE CASCADE,
+            user_id    INTEGER NOT NULL REFERENCES users(user_id)     ON DELETE CASCADE,
+            role       TEXT NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+            PRIMARY KEY (bucket_id, user_id)
+        );
+        INSERT INTO bucket_members_new (bucket_id, user_id, role)
+            SELECT bucket_id, user_id,
+                   CASE role WHEN 'leader' THEN 'admin' WHEN 'member' THEN 'editor' ELSE role END
+            FROM bucket_members;
+        DROP TABLE bucket_members;
+        ALTER TABLE bucket_members_new RENAME TO bucket_members;
+        CREATE INDEX IF NOT EXISTS idx_members_user ON bucket_members(user_id);
+        COMMIT;
+        PRAGMA foreign_keys = ON;
+    """)
+    print("Migrated bucket roles to admin / editor / viewer")
+
+
 def init_db(isReset=False):
     if isReset and dbPath.exists():
         dbPath.unlink()
@@ -33,6 +63,7 @@ def init_db(isReset=False):
     try:
         connection.executescript(schemaPath.read_text())
         connection.commit()
+        _migrate_roles(connection)
     finally:
         connection.close()
 

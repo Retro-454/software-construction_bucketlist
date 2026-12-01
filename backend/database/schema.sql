@@ -16,11 +16,11 @@ CREATE TABLE IF NOT EXISTS buckets (
 );
 
 -- Replaces user.buckets and Bucket.leaders: one row per user per bucket,
--- and the role decides leader vs member access.
+-- and the role (admin / editor / viewer) decides what they may do.
 CREATE TABLE IF NOT EXISTS bucket_members (
     bucket_id  INTEGER NOT NULL REFERENCES buckets(bucket_id) ON DELETE CASCADE,
     user_id    INTEGER NOT NULL REFERENCES users(user_id)     ON DELETE CASCADE,
-    role       TEXT NOT NULL CHECK (role IN ('leader', 'member')),
+    role       TEXT NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
     PRIMARY KEY (bucket_id, user_id)
 );
 

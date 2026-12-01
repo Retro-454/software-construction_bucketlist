@@ -36,7 +36,7 @@ class Task(AbstractManager):
             needed = "create_task"
         else:
             bucket_id = self.bucket_of(record_id)
-            needed = {"read": "view", "update": "edit", "delete": "delete"}[action]
+            needed = {"read": "view", "update": "edit_content", "delete": "delete_content"}[action]
         if bucket_id is None:
             return False
         return self.buckets.has_permission(bucket_id, actor_id, needed)
@@ -102,7 +102,7 @@ class Task(AbstractManager):
         """Mark a task complete.
 
         @requires task exists and is not complete
-        @requires actor is the assignee or a leader
+        @requires actor is an editor or admin of the task's bucket
         @ensures is_complete is set
         @ensures task kept, not deleted
         @return bool
@@ -113,8 +113,5 @@ class Task(AbstractManager):
         bucket_id = self.bucket_of(task_id)
         if not self.buckets.has_permission(bucket_id, actor_id, "complete"):
             raise PermissionError(f"user {actor_id} may not complete tasks here")
-        is_leader = self.buckets.get_member_role(bucket_id, actor_id) == "LEADER"
-        if not (is_leader or task["user_id"] == actor_id):
-            raise PermissionError("only the assignee or a leader can complete a task")
         self.db.execute("UPDATE tasks SET is_complete = 1 WHERE task_id = ?", (task_id,))
         return True
